@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login/Register - Face Attendance System</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 900px;
+        }
+
+        .auth-container {
+            display: flex;
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+            overflow: hidden;
+            min-height: 500px;
+        }
+
+        .auth-left {
+            flex: 1;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 40px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+        }
+
+        .auth-left h1 {
+            font-size: 2.5em;
+            margin-bottom: 20px;
+        }
+
+        .auth-left p {
+            font-size: 1.1em;
+            margin-bottom: 30px;
+            line-height: 1.6;
+        }
+
+        .auth-right {
+            flex: 1;
+            padding: 40px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        .form-container {
+            display: none;
+        }
+
+        .form-container.active {
+            display: block;
+        }
+
+        .form-container h2 {
+            color: #333;
+            margin-bottom: 30px;
+            text-align: center;
+            font-size: 1.8em;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            color: #555;
+            margin-bottom: 8px;
+            font-weight: 600;
+            font-size: 0.95em;
+        }
+
+        .form-group input {
+            width: 100%;
+            padding: 12px 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 5px;
+            font-size: 1em;
+            transition: border-color 0.3s;
+        }
+
+        .form-group input:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .form-group input.error {
+            border-color: #e74c3c;
+        }
+
+        .error-message {
+            color: #e74c3c;
+            font-size: 0.85em;
+            margin-top: 5px;
+            display: none;
+        }
+
+        .error-message.show {
+            display: block;
+        }
+
+        .form-btn {
+            width: 100%;
+            padding: 12px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 5px;
+            font-size: 1em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            margin-top: 10px;
+        }
+
+        .form-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(102, 126, 234, 0.4);
+        }
+
+        .form-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .toggle-text {
+            text-align: center;
+            margin-top: 20px;
+            color: #666;
+            font-size: 0.95em;
+        }
+
+        .toggle-text a {
+            color: #667eea;
+            cursor: pointer;
+            font-weight: 600;
+            text-decoration: none;
+        }
+
+        .toggle-text a:hover {
+            text-decoration: underline;
+        }
+
+        .status-message {
+            padding: 12px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+            display: none;
+            font-size: 0.95em;
+        }
+
+        .status-message.success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+            display: block;
+        }
+
+        .status-message.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+            display: block;
+        }
+
+        @media (max-width: 768px) {
+            .auth-container {
+                flex-direction: column;
+                min-height: auto;
+            }
+
+            .auth-left {
+                padding: 30px 20px;
+                min-height: 200px;
+            }
+
+            .auth-left h1 {
+                font-size: 1.8em;
+            }
+
+            .auth-right {
+                padding: 30px 20px;
+            }
+        }
+
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top-color: white;
+            animation: spin 1s ease-in-out infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="auth-container">
+            <div class="auth-left">
+                <h1>🎓 Face Attendance</h1>
+                <p>Secure & Fast Student Attendance Tracking Using Facial Recognition</p>
+                <div style="font-size: 3em; margin: 20px 0;">📸</div>
+            </div>
+
+            <div class="auth-right">
+                <!-- Login Form -->
+                <div id="loginForm" class="form-container active">
+                    <h2>Login</h2>
+                    <div id="backendStatus" class="status-message"></div>
+                    <div id="loginStatus" class="status-message"></div>
+                    <form onsubmit="handleLogin(event)">
+                        <div class="form-group">
+                            <label for="loginEmail">Email or Username</label>
+                            <input type="text" id="loginEmail" placeholder="Enter your email or username" required>
+                            <div class="error-message"></div>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="loginPassword">Password</label>
+                            <input type="password" id="loginPassword" placeholder="Enter your password" required>
+                            <div class="error-message"></div>
+                        </div>
+
+                        <button type="submit" class="form-btn" id="loginBtn">Sign In</button>
+                    </form>
+
+                    <div class="toggle-text">
+                        Don't have an account? <a onclick="toggleForms()">Register here</a>
+                    </div>
+                </div>
+
+                <!-- Register Form -->
+                <div id="registerForm" class="form-container">
+                    <h2>Register</h2>
+                    <div id="registerStatus" class="status-message"></div>
+                    <form onsubmit="handleRegister(event)">
+                        <div class="form-group">
+                            <label for="registerName">Full Name</label>
+                            <input type="text" id="registerName" placeholder="Enter your full name" required>
+                            <div class="error-message"></div>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="registerEmail">Email</label>
+                            <input type="email" id="registerEmail" placeholder="Enter your email" required>
+                            <div class="error-message"></div>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="registerUsername">Username</label>
+                            <input type="text" id="registerUsername" placeholder="Choose a username" required>
+                            <div class="error-message"></div>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="registerPassword">Password</label>
+                            <input type="password" id="registerPassword" placeholder="Create a password (min 6 characters)" required>
+                            <div class="error-message"></div>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="registerConfirmPassword">Confirm Password</label>
+                            <input type="password" id="registerConfirmPassword" placeholder="Confirm your password" required>
+                            <div class="error-message"></div>
+                        </div>
+
+                        <button type="submit" class="form-btn" id="registerBtn">Create Account</button>
+                    </form>
+
+                    <div class="toggle-text">
+                        Already have an account? <a onclick="toggleForms()">Login here</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const BACKEND_HOSTS = Array.from(new Set([
+            window.location.hostname || 'localhost',
+            'localhost',
+            '127.0.0.1'
+        ]));
+
+        let BACKEND_URL = `http://${BACKEND_HOSTS[0]}:3000/api`;
+        const HEALTH_URLS = BACKEND_HOSTS.map(host => `http://${host}:3000/health`);
+
+        console.log('📡 Candidate backend URLs:', BACKEND_HOSTS.map(host => `http://${host}:3000`));
+        console.log('🌐 Current Host:', window.location.hostname);
+        console.log('🌐 Current Port:', window.location.port);
+
+        async function findWorkingBackend() {
+            let lastError = null;
+            for (const host of BACKEND_HOSTS) {
+                const healthUrl = `http://${host}:3000/health`;
+                try {
+                    const response = await fetch(healthUrl);
+                    if (response.ok) {
+                        BACKEND_URL = `http://${host}:3000/api`;
+                        return host;
+                    }
+                } catch (error) {
+                    lastError = error;
+                    console.warn(`Health check failed for ${healthUrl}:`, error.message);
+                }
+            }
+            throw lastError || new Error('Unable to reach backend on any candidate host');
+        }
+
+        function toggleForms() {
+            document.getElementById('loginForm').classList.toggle('active');
+            document.getElementById('registerForm').classList.toggle('active');
+            
+            // Clear form fields and messages
+            clearForms();
+        }
+
+        function clearForms() {
+            // Clear login form
+            document.getElementById('loginEmail').value = '';
+            document.getElementById('loginPassword').value = '';
+            document.getElementById('loginStatus').className = 'status-message';
+            document.getElementById('loginStatus').textContent = '';
+
+            // Clear register form
+            document.getElementById('registerName').value = '';
+            document.getElementById('registerEmail').value = '';
+            document.getElementById('registerUsername').value = '';
+            document.getElementById('registerPassword').value = '';
+            document.getElementById('registerConfirmPassword').value = '';
+            document.getElementById('registerStatus').className = 'status-message';
+            document.getElementById('registerStatus').textContent = '';
+
+            // Clear error messages
+            document.querySelectorAll('.error-message').forEach(el => {
+                el.classList.remove('show');
+                el.textContent = '';
+            });
+        }
+
+        function showMessage(elementId, message, isError = false) {
+            const element = document.getElementById(elementId);
+            element.textContent = message;
+            element.className = `status-message ${isError ? 'error' : 'success'}`;
+        }
+
+        function setButtonLoading(buttonId, isLoading) {
+            const btn = document.getElementById(buttonId);
+            if (isLoading) {
+                btn.disabled = true;
+                btn.innerHTML = '<div class="loading"></div> Processing...';
+            } else {
+                btn.disabled = false;
+                btn.innerHTML = buttonId === 'loginBtn' ? 'Sign In' : 'Create Account';
+            }
+        }
+
+        async function handleLogin(event) {
+            event.preventDefault();
+            
+            const email = document.getElementById('loginEmail').value.trim();
+            const password = document.getElementById('loginPassword').value;
+
+            if (!email || !password) {
+                showMessage('loginStatus', '❌ Please fill in all fields', true);
+                return;
+            }
+
+            setButtonLoading('loginBtn', true);
+
+            try {
+                const response = await fetch(`${BACKEND_URL}/auth/login`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        email: email,
+                        password: password
+                    })
+                });
+
+                const data = await response.json();
+
+                if (response.ok && data.success) {
+                    // Store token and user info in localStorage
+                    localStorage.setItem('authToken', data.token);
+                    localStorage.setItem('userId', data.userId);
+                    localStorage.setItem('userName', data.userName);
+                    
+                    showMessage('loginStatus', '✅ Login successful! Redirecting...', false);
+                    setTimeout(() => {
+                        window.location.href = 'index.html';
+                    }, 1500);
+                } else {
+                    showMessage('loginStatus', `❌ ${data.message || 'Login failed. Please check your credentials.'}`, true);
+                }
+            } catch (error) {
+                console.error('Login error:', error);
+                showMessage('loginStatus', '❌ Connection error. Please ensure backend server is running on http://localhost:3000 and that Live Server is open. Error: ' + error.message, true);
+            } finally {
+                setButtonLoading('loginBtn', false);
+            }
+        }
+
+        async function checkBackendHealth() {
+            const backendStatus = document.getElementById('backendStatus');
+            try {
+                const host = await findWorkingBackend();
+                backendStatus.textContent = `✅ Backend connected`;
+                backendStatus.className = 'status-message success';
+            } catch (error) {
+                console.warn('Backend health check failed - will check on login attempt:', error);
+                backendStatus.textContent = '⚠️ Backend check: Make sure to run "node server.js" from project root';
+                backendStatus.className = 'status-message error';
+            }
+        }
+
+        async function handleRegister(event) {
+            event.preventDefault();
+
+            const name = document.getElementById('registerName').value.trim();
+            const email = document.getElementById('registerEmail').value.trim();
+            const username = document.getElementById('registerUsername').value.trim();
+            const password = document.getElementById('registerPassword').value;
+            const confirmPassword = document.getElementById('registerConfirmPassword').value;
+
+            // Validation
+            if (!name || !email || !username || !password || !confirmPassword) {
+                showMessage('registerStatus', '❌ Please fill in all fields', true);
+                return;
+            }
+
+            if (password.length < 6) {
+                showMessage('registerStatus', '❌ Password must be at least 6 characters', true);
+                return;
+            }
+
+            if (password !== confirmPassword) {
+                showMessage('registerStatus', '❌ Passwords do not match', true);
+                return;
+            }
+
+            setButtonLoading('registerBtn', true);
+
+            try {
+                const response = await fetch(`${BACKEND_URL}/auth/register`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        name: name,
+                        email: email,
+                        username: username,
+                        password: password
+                    })
+                });
+
+                const data = await response.json();
+
+                if (response.ok && data.success) {
+                    showMessage('registerStatus', '✅ Registration successful! Redirecting to login...', false);
+                    setTimeout(() => {
+                        toggleForms();
+                        document.getElementById('loginEmail').value = email;
+                        showMessage('loginStatus', '✅ Account created! You can now login.', false);
+                    }, 1500);
+                } else {
+                    showMessage('registerStatus', `❌ ${data.message || 'Registration failed. Please try again.'}`, true);
+                }
+            } catch (error) {
+                console.error('Register error:', error);
+                showMessage('registerStatus', '❌ Connection error. Please ensure backend server is running on http://localhost:3000 and that Live Server is open. Error: ' + error.message, true);
+            } finally {
+                setButtonLoading('registerBtn', false);
+            }
+        }
+
+        // Check if user is already logged in and verify backend
+        window.addEventListener('load', () => {
+            checkBackendHealth();
+            const token = localStorage.getItem('authToken');
+            if (token) {
+                // User is already logged in, redirect to main page
+                window.location.href = 'index.html';
+            }
+        });
+    </script>
+</body>
+</html>

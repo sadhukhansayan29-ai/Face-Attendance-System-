@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Face Attendance System - Backend Connected</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <h1>Live Face Attendance System</h1>
+                <div style="display: flex; gap: 15px; align-items: center;">
+                    <span id="userGreeting" style="color: #666;"></span>
+                    <button id="logoutBtn" class="btn btn-secondary" style="padding: 8px 15px; font-size: 0.9em;">Logout</button>
+                </div>
+            </div>
+        </header>
+
+        <div class="main-content">
+            <div class="video-section">
+                <div class="video-container">
+                    <video id="video" autoplay muted playsinline></video>
+                    <canvas id="canvas"></canvas>
+                </div>
+                <div class="detection-info">
+                    <div id="detectionStatus">Initializing camera...</div>
+                    <div id="recognitionStatus">Ready for attendance</div>
+                    <div id="connectionStatus" class="status">Checking backend...</div>
+                </div>
+            </div>
+
+            <div class="controls">
+                <button id="startBtn" class="btn btn-primary">Start Camera</button>
+                <button id="registerFaceBtn" class="btn btn-warning" disabled>Register Face</button>
+                <button id="markAttendanceBtn" class="btn btn-success" disabled>Mark Attendance</button>
+                <button id="stopBtn" class="btn btn-secondary" disabled>Stop</button>
+                <button id="refreshAttendanceBtn" class="btn btn-info">Refresh</button>
+            </div>
+
+            <!-- Registration Modal -->
+            <div id="registrationModal" class="modal" style="display: none;">
+                <div class="modal-content">
+                    <span class="close-modal">&times;</span>
+                    <h2>Face Registration</h2>
+                    <div class="modal-body">
+                        <p class="info-text">To use the face attendance system, you need to register your face first.</p>
+                        <div class="registration-steps">
+                            <div class="step">
+                                <h4>Step 1: Start Camera</h4>
+                                <p>Click the "Start Camera" button to enable your camera</p>
+                            </div>
+                            <div class="step">
+                                <h4>Step 2: Position Your Face</h4>
+                                <p>Look directly at the camera until your face is detected (green box)</p>
+                            </div>
+                            <div class="step">
+                                <h4>Step 3: Register</h4>
+                                <p>Once your face is detected, click "Register Face" button</p>
+                            </div>
+                            <div class="step">
+                                <h4>Step 4: Mark Attendance</h4>
+                                <p>After registration, you can mark attendance anytime</p>
+                            </div>
+                        </div>
+                        <div class="registration-status">
+                            <p id="registrationStatusText">Status: Waiting for registration...</p>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button id="closeRegistrationModal" class="btn btn-secondary">Close</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <h3 id="totalStudents">0</h3>
+                    <p>Registered Students</p>
+                </div>
+                <div class="stat-card">
+                    <h3 id="presentToday">0</h3>
+                    <p>Present Today</p>
+                </div>
+                <div class="stat-card">
+                    <h3 id="attendanceRate">0%</h3>
+                    <p>Attendance Rate</p>
+                </div>
+            </div>
+
+            <!-- Registration Warning Banner -->
+            <div id="registrationWarning" class="warning-banner" style="display: none;">
+                <div class="warning-content">
+                    <h3>Face Registration Required</h3>
+                    <p>Your face is not registered in the system yet. You need to register your face before you can mark attendance.</p>
+                    <button id="showRegistrationGuide" class="btn btn-warning">View Registration Guide</button>
+                </div>
+            </div>
+
+            <div id="attendanceList" class="attendance-list"></div>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
+
+
