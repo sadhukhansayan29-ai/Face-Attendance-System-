@@ -1,4 +1,4 @@
-package com.attendance.entity;
+package com.attendance;
 
 import java.time.LocalDateTime;
 
@@ -31,7 +31,8 @@ public class Student {
     @Column
     private String password;
     
-    private String faceEncoding; // Base64 encoded face descriptor
+    @Column(columnDefinition = "TEXT")
+    private String faceEncoding;
     
     private LocalDateTime createdAt;
     

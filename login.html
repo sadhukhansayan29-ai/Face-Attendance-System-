@@ -306,32 +306,37 @@
     </div>
 
     <script>
-        const BACKEND_HOSTS = Array.from(new Set([
-            window.location.hostname || 'localhost',
-            'localhost',
-            '127.0.0.1'
-        ]));
+        const isLocalDevelopment = ['localhost', '127.0.0.1', ''].includes(window.location.hostname);
+        const BACKEND_HOSTS = isLocalDevelopment
+            ? Array.from(new Set([window.location.hostname || 'localhost', 'localhost', '127.0.0.1']))
+            : [window.location.hostname];
+        const backendBaseUrl = host => isLocalDevelopment
+            ? (window.location.port === '8081' && host === window.location.hostname
+                ? window.location.origin
+                : `${window.location.protocol}//${host}:8081`)
+            : window.location.origin;
+        let BACKEND_URL = `${backendBaseUrl(BACKEND_HOSTS[0])}/api`;
+        let backendHealthRetryTimer = null;
 
-        let BACKEND_URL = `http://${BACKEND_HOSTS[0]}:3000/api`;
-        const HEALTH_URLS = BACKEND_HOSTS.map(host => `http://${host}:3000/health`);
-
-        console.log('📡 Candidate backend URLs:', BACKEND_HOSTS.map(host => `http://${host}:3000`));
-        console.log('🌐 Current Host:', window.location.hostname);
-        console.log('🌐 Current Port:', window.location.port);
+        console.log('Backend API candidates:', BACKEND_HOSTS.map(host => `${backendBaseUrl(host)}/api`));
 
         async function findWorkingBackend() {
             let lastError = null;
             for (const host of BACKEND_HOSTS) {
-                const healthUrl = `http://${host}:3000/health`;
+                const healthUrl = `${backendBaseUrl(host)}/api/health`;
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), 3000);
                 try {
-                    const response = await fetch(healthUrl);
+                    const response = await fetch(healthUrl, { signal: controller.signal });
                     if (response.ok) {
-                        BACKEND_URL = `http://${host}:3000/api`;
+                        BACKEND_URL = `${backendBaseUrl(host)}/api`;
                         return host;
                     }
                 } catch (error) {
                     lastError = error;
                     console.warn(`Health check failed for ${healthUrl}:`, error.message);
+                } finally {
+                    clearTimeout(timeoutId);
                 }
             }
             throw lastError || new Error('Unable to reach backend on any candidate host');
@@ -399,6 +404,7 @@
             setButtonLoading('loginBtn', true);
 
             try {
+                await findWorkingBackend();
                 const response = await fetch(`${BACKEND_URL}/auth/login`, {
                     method: 'POST',
                     headers: {
@@ -427,7 +433,7 @@
                 }
             } catch (error) {
                 console.error('Login error:', error);
-                showMessage('loginStatus', '❌ Connection error. Please ensure backend server is running on http://localhost:3000 and that Live Server is open. Error: ' + error.message, true);
+                showMessage('loginStatus', `❌ Cannot connect to the backend at ${BACKEND_URL}. First run RUN_THIS_FIRST.bat and keep its window open, then open login.html with Live Server. ${error.message}`, true);
             } finally {
                 setButtonLoading('loginBtn', false);
             }
@@ -439,10 +445,20 @@
                 const host = await findWorkingBackend();
                 backendStatus.textContent = `✅ Backend connected`;
                 backendStatus.className = 'status-message success';
+                if (backendHealthRetryTimer) {
+                    clearTimeout(backendHealthRetryTimer);
+                    backendHealthRetryTimer = null;
+                }
             } catch (error) {
                 console.warn('Backend health check failed - will check on login attempt:', error);
-                backendStatus.textContent = '⚠️ Backend check: Make sure to run "node server.js" from project root';
+                backendStatus.textContent = '⚠️ Backend offline. First run RUN_THIS_FIRST.bat and keep it open; then open this page with Live Server.';
                 backendStatus.className = 'status-message error';
+                if (!backendHealthRetryTimer) {
+                    backendHealthRetryTimer = setTimeout(() => {
+                        backendHealthRetryTimer = null;
+                        checkBackendHealth();
+                    }, 4000);
+                }
             }
         }
 
@@ -474,6 +490,7 @@
             setButtonLoading('registerBtn', true);
 
             try {
+                await findWorkingBackend();
                 const response = await fetch(`${BACKEND_URL}/auth/register`, {
                     method: 'POST',
                     headers: {
@@ -501,7 +518,7 @@
                 }
             } catch (error) {
                 console.error('Register error:', error);
-                showMessage('registerStatus', '❌ Connection error. Please ensure backend server is running on http://localhost:3000 and that Live Server is open. Error: ' + error.message, true);
+                showMessage('registerStatus', `❌ Cannot connect to the backend at ${BACKEND_URL}. First run RUN_THIS_FIRST.bat and keep its window open, then open login.html with Live Server. ${error.message}`, true);
             } finally {
                 setButtonLoading('registerBtn', false);
             }

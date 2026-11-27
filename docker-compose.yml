@@ -1,25 +1,40 @@
-version: '3.8'
-
 services:
-  # Java Backend - Spring Boot Application
+  mysql:
+    image: mysql:8.4
+    container_name: face-attendance-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: face_attendance
+      MYSQL_USER: face_attendance
+      MYSQL_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in your environment}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?Set DB_ROOT_PASSWORD in your environment}
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-p${DB_ROOT_PASSWORD}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - attendance-network
+
   backend:
     build:
       context: .
       dockerfile: Dockerfile
-      target: backend
     container_name: face-attendance-backend
+    restart: unless-stopped
     ports:
       - "8080:8080"
     environment:
-      - JAVA_HOME=/opt/java/openjdk
-      - SERVER_PORT=8080
-      - SPRING_DATASOURCE_URL=jdbc:h2:mem:testdb
-      - SPRING_DATASOURCE_DRIVER_CLASS_NAME=org.h2.Driver
-      - SPRING_DATASOURCE_USERNAME=sa
-      - SPRING_JPA_DATABASE_PLATFORM=org.hibernate.dialect.H2Dialect
-      - SPRING_H2_CONSOLE_ENABLED=true
-    volumes:
-      - ./src/main/resources:/app/src/main/resources
+      SPRING_PROFILES_ACTIVE: prod
+      DB_URL: jdbc:mysql://mysql:3306/face_attendance?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      DB_USERNAME: face_attendance
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in your environment}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in your environment}
+    depends_on:
+      mysql:
+        condition: service_healthy
     networks:
       - attendance-network
     healthcheck:
@@ -29,37 +44,9 @@ services:
       retries: 3
       start_period: 40s
 
-  # Node.js Frontend - Express Server
-  frontend:
-    build:
-      context: .
-      dockerfile: Dockerfile
-      target: frontend
-    container_name: face-attendance-frontend
-    ports:
-      - "3000:3000"
-    environment:
-      - NODE_ENV=production
-      - PORT=3000
-      - BACKEND_URL=http://backend:8080
-    depends_on:
-      backend:
-        condition: service_healthy
-    volumes:
-      - ./uploads:/app/uploads
-    networks:
-      - attendance-network
-    healthcheck:
-      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3000"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 10s
-
 networks:
   attendance-network:
     driver: bridge
 
 volumes:
-  database:
-    driver: local
+  mysql-data:

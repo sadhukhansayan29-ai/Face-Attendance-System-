@@ -3,7 +3,10 @@ CREATE TABLE IF NOT EXISTS students (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     student_id VARCHAR(255) NOT NULL UNIQUE,
     name VARCHAR(255) NOT NULL,
-    face_encoding LONGTEXT,
+    email VARCHAR(255) UNIQUE,
+    username VARCHAR(255) UNIQUE,
+    password VARCHAR(255),
+    face_encoding TEXT,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -13,11 +16,7 @@ CREATE TABLE IF NOT EXISTS attendance_records (
     student_id VARCHAR(255) NOT NULL,
     student_name VARCHAR(255) NOT NULL,
     check_in_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    attendance_date DATE DEFAULT CURRENT_DATE,
-    confidence DOUBLE NOT NULL
+    attendance_date VARCHAR(10) NOT NULL,
+    confidence DOUBLE NOT NULL,
+    CONSTRAINT uq_attendance_student_day UNIQUE (student_id, attendance_date)
 );
-
--- Create indexes for better performance
-CREATE INDEX idx_student_id ON students(student_id);
-CREATE INDEX idx_attendance_student_id ON attendance_records(student_id);
-CREATE INDEX idx_attendance_date ON attendance_records(attendance_date);

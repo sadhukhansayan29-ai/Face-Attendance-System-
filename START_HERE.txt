@@ -1,108 +1,15 @@
-# 🎯 SIMPLE CHECKLIST - Just Do This!
+FACE ATTENDANCE SYSTEM - LOCAL START
 
-## ONLY 3 Things to Do:
+1. Double-click START_BACKEND.bat and keep its window open.
+2. In VS Code, right-click login.html and select "Open with Live Server".
+3. Create an account on the page Live Server opens.
 
-### ✅ STEP 1: Run Auto Setup (2 min)
-```
-Find this file in project folder:
-  RUN_THIS_FIRST.bat
+The Spring Boot API runs on http://localhost:8081.
+Check it at http://localhost:8081/actuator/health (expect {"status":"UP"}).
 
-Double-click it
+If registration reports that the server cannot be reached:
+- Verify START_BACKEND.bat is still running and has no startup errors.
+- Refresh the page after the API health check responds.
+- See RUN_BACKEND.md for requirements and production/MySQL setup.
 
-Wait for:
-  ✅ EVERYTHING READY!
-
-Keep it OPEN
-(Don't close the window!)
-```
-
-### ✅ STEP 2: Open Frontend (1 min)
-```
-In VS Code:
-
-Right-click on: login.html
-
-Select: "Open with Live Server"
-
-Browser opens automatically ✅
-```
-
-### ✅ STEP 3: Test It (2 min)
-```
-1. Click: "Register here"
-2. Fill: Name, Email, Username, Password
-3. Click: "Create Account"
-4. Click: "Login here"
-5. Enter: Email and Password
-6. Click: "Sign In"
-
-If Success → You see face detection page! 🎉
-```
-
----
-
-## ⚠️ If You See Error:
-
-### Error: "Connection error. Failed to fetch"
-
-**DO THIS:**
-1. Look at step 1 terminal - is it still running?
-2. If NO → Run RUN_THIS_FIRST.bat again
-3. If YES → Press Ctrl+F5 in browser (hard refresh)
-4. Try login again
-
----
-
-## 🚫 IMPORTANT RULES
-
-```
-❌ DON'T close the RUN_THIS_FIRST.bat window
-❌ DON'T close the backend terminal
-❌ DON'T press Ctrl+C in terminal
-❌ DON'T use Ctrl+R to refresh (use Ctrl+F5)
-
-✅ DO keep backend running in background
-✅ DO minimize the terminal if you want
-✅ DO use Ctrl+F5 for refresh
-✅ DO check F12 console if issues
-```
-
----
-
-## 🔗 URLs
-
-Copy these if needed:
-```
-Frontend: http://localhost:5500
-Backend:  http://localhost:3000
-API:      http://localhost:3000/api
-```
-
----
-
-## 🐛 Still Have Problem?
-
-### Read This File:
-```
-TROUBLESHOOTING_CONNECTION_ERROR.md
-```
-
-It has step-by-step fixes for every error.
-
----
-
-## ✨ Done When:
-
-✅ Can register account
-✅ Can login
-✅ See face detection page
-✅ No error messages
-
----
-
-## 🎉 THAT'S IT!
-
-Your app is now working!
-
-Next → Register your face → Mark attendance!
-
+Do not start node server.js for normal app use; that is the legacy demo backend.

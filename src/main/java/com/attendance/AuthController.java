@@ -6,22 +6,27 @@ import java.util.Optional;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.attendance.entity.Student;
-import com.attendance.repository.StudentRepository;
+import com.attendance.Student;
+import com.attendance.StudentRepository;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 @RestController
 @RequestMapping("/api/auth")
-@CrossOrigin(origins = {"http://localhost:3000", "http://localhost:8080", "http://localhost:8081", "http://127.0.0.1:3000", "file://"})
 public class AuthController {
 
     @Autowired
     private StudentRepository studentRepository;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+
+    @Autowired
+    private JwtService jwtService;
 
     @PostMapping("/register")
     public ResponseEntity<?> register(@RequestBody Map<String, String> request) {
@@ -57,7 +62,7 @@ public class AuthController {
             student.setName(name);
             student.setEmail(email);
             student.setUsername(username);
-            student.setPassword(password); // In production, use BCryptPasswordEncoder
+            student.setPassword(passwordEncoder.encode(password));
             student.setStudentId(username); // Use username as student ID
             
             studentRepository.save(student);
@@ -99,14 +104,12 @@ public class AuthController {
 
             Student student = studentOpt.get();
 
-            // Check password (In production, use BCryptPasswordEncoder to compare)
-            if (!student.getPassword().equals(password)) {
+            if (!passwordEncoder.matches(password, student.getPassword())) {
                 return ResponseEntity.badRequest()
                     .body(Map.of("success", false, "message", "Invalid password"));
             }
 
-            // Generate a simple token (In production, use JWT)
-            String token = "token_" + student.getId() + "_" + System.currentTimeMillis();
+            String token = jwtService.generateToken(student.getUsername());
 
             Map<String, Object> response = new HashMap<>();
             response.put("success", true);

@@ -1,70 +1,95 @@
-package com.attendance.service;
+package com.attendance;
 
-import java.util.Base64;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Random;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-import org.springframework.web.multipart.MultipartFile;
-
-import com.attendance.entity.Student;
-import com.attendance.repository.StudentRepository;
 
 @Service
 public class FaceRecognitionService {
+    private static final double MAX_FACE_DISTANCE = 0.55;
 
     @Autowired
     private StudentRepository studentRepository;
 
-    private final Random random = new Random();
-
-    public String encodeFace(MultipartFile image) throws Exception {
-        // Simulate face encoding by creating a mock descriptor
-        // In a real implementation, this would use JavaCV/OpenCV to extract facial features
-        byte[] imageBytes = image.getBytes();
-
-        // Create a mock 128-dimensional face descriptor (typical for face recognition models)
-        StringBuilder descriptor = new StringBuilder();
-        for (int i = 0; i < 128; i++) {
-            descriptor.append(random.nextFloat()).append(",");
+    public String encodeFace(List<Double> descriptor) {
+        validateDescriptor(descriptor);
+        List<String> values = new ArrayList<>(descriptor.size());
+        for (Double value : descriptor) {
+            values.add(value.toString());
         }
-
-        // Remove last comma and encode
-        String faceDescriptor = descriptor.substring(0, descriptor.length() - 1);
-        return Base64.getEncoder().encodeToString(faceDescriptor.getBytes());
+        return String.join(",", values);
     }
 
-    public Map<String, Object> recognizeFace(MultipartFile image) throws Exception {
-        // Generate a mock descriptor for the input image
-        String inputDescriptor = encodeFace(image);
+    public Map<String, Object> recognizeFace(List<Double> descriptor) {
+        validateDescriptor(descriptor);
+        Student bestMatch = null;
+        double bestDistance = Double.POSITIVE_INFINITY;
 
-        // Get all registered students
-        List<Student> students = studentRepository.findAll();
-
-        if (students.isEmpty()) {
-            return Map.of("recognized", null, "confidence", 0.0);
+        for (Student student : studentRepository.findAll()) {
+            if (student.getFaceEncoding() == null || student.getFaceEncoding().isBlank()) {
+                continue;
+            }
+            try {
+                double distance = euclideanDistance(descriptor, student.getFaceEncoding());
+                if (distance < bestDistance) {
+                    bestDistance = distance;
+                    bestMatch = student;
+                }
+            } catch (RuntimeException ignored) {
+                // Ignore malformed legacy descriptors.
+            }
         }
 
-        // Simulate face matching - in a real system, this would compare face descriptors
-        // For demo purposes, randomly select a student with high confidence
-        Student recognizedStudent = students.get(random.nextInt(students.size()));
-        double confidence = 0.75 + (random.nextDouble() * 0.20); // Random confidence between 0.75-0.95
-
-        // Sometimes return no match to simulate recognition failures
-        if (random.nextDouble() < 0.1) { // 10% chance of no match
-            return Map.of("recognized", null, "confidence", 0.0);
+        if (bestMatch == null || bestDistance > MAX_FACE_DISTANCE) {
+            Map<String, Object> result = new HashMap<>();
+            result.put("recognized", null);
+            result.put("confidence", 0.0);
+            return result;
         }
 
+        double confidence = Math.max(0.0, Math.min(1.0, 1.0 - bestDistance));
         Map<String, String> studentInfo = new HashMap<>();
-        studentInfo.put("studentId", recognizedStudent.getStudentId());
-        studentInfo.put("name", recognizedStudent.getName());
+        studentInfo.put("studentId", bestMatch.getStudentId());
+        studentInfo.put("name", bestMatch.getName());
+        return Map.of("recognized", studentInfo, "confidence", confidence);
+    }
 
-        return Map.of(
-            "recognized", studentInfo,
-            "confidence", confidence
-        );
+    public double faceDistance(List<Double> descriptor, String encodedDescriptor) {
+        validateDescriptor(descriptor);
+        return euclideanDistance(descriptor, encodedDescriptor);
+    }
+
+    public boolean matchesFace(List<Double> descriptor, String encodedDescriptor) {
+        return encodedDescriptor != null
+                && !encodedDescriptor.isBlank()
+                && faceDistance(descriptor, encodedDescriptor) <= MAX_FACE_DISTANCE;
+    }
+
+    private void validateDescriptor(List<Double> descriptor) {
+        if (descriptor == null || descriptor.size() != 128) {
+            throw new IllegalArgumentException("A 128-value face descriptor is required");
+        }
+        for (Double value : descriptor) {
+            if (value == null || !Double.isFinite(value)) {
+                throw new IllegalArgumentException("Invalid face descriptor");
+            }
+        }
+    }
+
+    private double euclideanDistance(List<Double> descriptor, String encodedDescriptor) {
+        String[] values = encodedDescriptor.split(",");
+        if (values.length != descriptor.size()) {
+            throw new IllegalArgumentException("Descriptor dimension mismatch");
+        }
+        double squaredDistance = 0.0;
+        for (int i = 0; i < values.length; i++) {
+            double difference = descriptor.get(i) - Double.parseDouble(values[i]);
+            squaredDistance += difference * difference;
+        }
+        return Math.sqrt(squaredDistance);
     }
 }

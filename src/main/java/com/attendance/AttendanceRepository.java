@@ -1,6 +1,5 @@
-package com.attendance.repository;
+package com.attendance;
 
-import com.attendance.entity.AttendanceRecord;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;

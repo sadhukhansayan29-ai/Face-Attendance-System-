@@ -47,6 +47,7 @@ Thumbs.db
 .env
 
 # Database
+data/
 *.h2.db
 *.mv.db
 

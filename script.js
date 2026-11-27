@@ -8,6 +8,11 @@
         this.authToken = localStorage.getItem('authToken');
         this.userName = localStorage.getItem('userName');
         this.isRecording = false;
+        this.isDetecting = false;
+        this.latestFaceDescriptor = null;
+        this.ssdDetectorAvailable = false;
+        this.registrationInProgress = false;
+        this.attendanceInProgress = false;
         this.faceRegistered = false;
         this.registerFaceBtn = document.getElementById('registerFaceBtn');
         this.registrationModal = document.getElementById('registrationModal');
@@ -15,17 +20,18 @@
         this.closeRegistrationModalBtn = document.getElementById('closeRegistrationModal');
         this.showRegistrationGuideBtn = document.getElementById('showRegistrationGuide');
         this.registrationWarning = document.getElementById('registrationWarning');
+        this.openBackendBtn = document.getElementById('openBackendBtn');
+        this.retryBackendBtn = document.getElementById('retryBackendBtn');
+        this._backendRetryTimer = null;
         this.init();
     }
 
     getBackendUrl() {
         const hostname = window.location.hostname;
-        const port = 3000;
-        const apiPath = '/api';
         if (hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '') {
-            return `http://localhost:${port}${apiPath}`;
+            return `${window.location.protocol}//${hostname || 'localhost'}:8081/api`;
         }
-        return `http://${hostname}:${port}${apiPath}`;
+        return `${window.location.origin}/api`;
     }
 
     checkAuth() {
@@ -63,6 +69,8 @@
             this.loadStudentStats(0);
         } catch (error) {
             console.error('Initialization error:', error);
+            document.getElementById('detectionStatus').textContent =
+                'Face recognition could not initialize. Check the internet connection and refresh this page.';
         }
     }
 
@@ -105,6 +113,12 @@
                     faceapi.nets.faceLandmark68Net.loadFromUri(path),
                     faceapi.nets.faceRecognitionNet.loadFromUri(path)
                 ]);
+                try {
+                    await faceapi.nets.ssdMobilenetv1.loadFromUri(path);
+                    this.ssdDetectorAvailable = true;
+                } catch (error) {
+                    console.warn('SSD fallback detector could not load; continuing with TinyFaceDetector.', error);
+                }
                 modelLoaded = true;
                 detectionStatus.textContent = 'Models loaded successfully';
                 break;
@@ -115,7 +129,7 @@
 
         if (!modelLoaded) {
             detectionStatus.textContent = 'Failed to load face detection models';
-            alert(`Failed to load face detection models.\n\nPlease ensure:\n1. Server is running on port 5500\n2. weights/ folder exists\n3. You are accessing via http://localhost:5500`);
+            alert(`Failed to load face detection models.\n\nPlease ensure the frontend is served from this project folder and the weights/ folder is available.`);
             throw lastError;
         }
     }
@@ -135,6 +149,10 @@
         if (this.closeModalBtn) this.closeModalBtn.onclick = () => this.closeModal();
         if (this.closeRegistrationModalBtn) this.closeRegistrationModalBtn.onclick = () => this.closeModal();
         if (this.showRegistrationGuideBtn) this.showRegistrationGuideBtn.onclick = () => this.openRegistrationModal();
+        if (this.openBackendBtn) {
+            this.openBackendBtn.onclick = () => window.open(this.BACKEND_URL.replace(/\/api$/, ''), '_blank');
+        }
+        if (this.retryBackendBtn) this.retryBackendBtn.onclick = () => this.checkBackendConnection();
 
         window.onclick = (event) => {
             if (event.target === this.registrationModal) this.closeModal();
@@ -160,12 +178,24 @@
                 connectionStatusElem.textContent = 'Backend Connected';
                 connectionStatusElem.className = 'status connected';
             }
+            return true;
         } catch (e) {
             if (connectionStatusElem) {
-                connectionStatusElem.textContent = 'Backend Offline - start server on http://localhost:3000';
+                connectionStatusElem.textContent = 'Backend offline - start the Spring Boot server on port 8081';
                 connectionStatusElem.className = 'status disconnected';
             }
+
+            // Retry after 5 seconds automatically
+            this._backendRetryTimer = setTimeout(() => {
+                this.checkBackendConnection();
+            }, 5000);
+
+            return false;
         }
+    }
+
+    openBackend() {
+        window.open(this.BACKEND_URL.replace(/\/api$/, ''), '_blank');
     }
 
     async startCamera() {
@@ -175,7 +205,7 @@
                            (location.hostname === '127.0.0.1' && location.protocol === 'http:');
 
             if (!isSecure && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
-                alert('Camera access requires HTTPS or special browser configuration.\n\nTo enable camera on HTTP localhost:\n1. Open Chrome/Edge\n2. Go to: chrome://flags/#unsafely-treat-insecure-origin-as-secure\n3. Add: http://localhost:5500\n4. Enable the flag and restart browser');
+                alert('Camera access requires HTTPS. Open this site using HTTPS to enable the camera.');
                 document.getElementById('detectionStatus').textContent = 'Camera requires HTTPS configuration';
                 throw new Error('Insecure context for camera');
             }
@@ -239,38 +269,76 @@
     async startDetection() {
         const detectFrame = async () => {
             if (this.video.srcObject === null || !this.isRecording) return;
+            if (this.isDetecting) {
+                setTimeout(detectFrame, 250);
+                return;
+            }
 
+            this.isDetecting = true;
             try {
-                const detections = await faceapi
-                    .detectSingleFace(this.video)
-                    .withFaceLandmarks()
-                    .withFaceDescriptor();
+                let detections = null;
+                if (this.ssdDetectorAvailable) {
+                    detections = await faceapi
+                        .detectSingleFace(this.video, new faceapi.SsdMobilenetv1Options({
+                            minConfidence: 0.25
+                        }))
+                        .withFaceLandmarks()
+                        .withFaceDescriptor();
+                }
+
+                if (!detections) {
+                    detections = await faceapi
+                        .detectSingleFace(this.video, new faceapi.TinyFaceDetectorOptions({
+                            inputSize: 512,
+                            scoreThreshold: 0.2
+                        }))
+                        .withFaceLandmarks()
+                        .withFaceDescriptor();
+                }
 
                 if (detections) {
+                    this.latestFaceDescriptor = {
+                        descriptor: Array.from(detections.descriptor),
+                        capturedAt: Date.now()
+                    };
                     const resized = faceapi.resizeResults(detections, { width: this.canvas.width, height: this.canvas.height });
                     this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
                     faceapi.draw.drawDetections(this.canvas, resized);
                     faceapi.draw.drawFaceLandmarks(this.canvas, resized);
                     
-                    if (this.faceRegistered) {
-                        document.getElementById('markAttendanceBtn').disabled = false;
-                        document.getElementById('detectionStatus').textContent = 'Face detected - Ready to mark attendance';
-                    } else {
-                        document.getElementById('markAttendanceBtn').disabled = true;
-                        if (this.registerFaceBtn) this.registerFaceBtn.disabled = false;
-                        document.getElementById('detectionStatus').textContent = 'Face detected - Please register your face first';
+                    if (!this.registrationInProgress && !this.attendanceInProgress) {
+                        if (this.faceRegistered) {
+                            document.getElementById('markAttendanceBtn').disabled = false;
+                            document.getElementById('detectionStatus').textContent = 'Face detected - Ready to mark attendance';
+                        } else {
+                            document.getElementById('markAttendanceBtn').disabled = true;
+                            if (this.registerFaceBtn) this.registerFaceBtn.disabled = false;
+                            document.getElementById('detectionStatus').textContent = 'Face detected - Please register your face first';
+                        }
                     }
                 } else {
-                    document.getElementById('detectionStatus').textContent = 'Looking for face...';
+                    if (this.latestFaceDescriptor
+                            && Date.now() - this.latestFaceDescriptor.capturedAt > 1500) {
+                        this.latestFaceDescriptor = null;
+                    }
+                    if (!this.registrationInProgress && !this.attendanceInProgress) {
+                        document.getElementById('detectionStatus').textContent = 'Looking for face...';
+                    }
                     document.getElementById('markAttendanceBtn').disabled = true;
                     if (this.registerFaceBtn) this.registerFaceBtn.disabled = true;
                 }
             } catch (error) {
                 console.error('Detection error:', error);
+                if (!this.registrationInProgress && !this.attendanceInProgress) {
+                    document.getElementById('detectionStatus').textContent =
+                        'Face detection failed. Refresh the page and check that the face models loaded.';
+                }
+            } finally {
+                this.isDetecting = false;
             }
 
             if (this.video.srcObject !== null && this.isRecording) {
-                requestAnimationFrame(detectFrame);
+                setTimeout(detectFrame, 250);
             }
         };
 
@@ -278,6 +346,10 @@
     }
 
     async markAttendance() {
+        if (this.attendanceInProgress) return;
+        this.attendanceInProgress = true;
+        const button = document.getElementById('markAttendanceBtn');
+        button.disabled = true;
         try {
             if (!this.faceRegistered) {
                 const shouldRegister = confirm('Your face is not registered yet.\n\nWould you like to register your face now?\n(You need to register before marking attendance)');
@@ -289,90 +361,106 @@
                 await this.startCamera();
             }
 
-            document.getElementById('detectionStatus').textContent = 'Capturing face image...';
-            this.ctx.drawImage(this.video, 0, 0, this.canvas.width, this.canvas.height);
-
-            this.canvas.toBlob((blob) => {
-                if (!blob) {
-                    document.getElementById('detectionStatus').textContent = 'Failed to capture image';
-                    return;
-                }
-
-                const formData = new FormData();
-                formData.append('faceImage', blob, 'face.jpg');
-                document.getElementById('detectionStatus').textContent = 'Processing attendance...';
-
-                fetch(`${this.BACKEND_URL}/attendance/mark`, {
-                    method: 'POST',
-                    headers: { 'Authorization': `Bearer ${this.authToken}` },
-                    body: formData
-                })
-                .then(response => response.json())
-                .then(result => {
-                    if (result.success) {
-                        document.getElementById('detectionStatus').textContent = 'Attendance marked successfully!';
-                        this.loadTodayAttendance();
-                    } else {
-                        document.getElementById('detectionStatus').textContent = result.message;
-                    }
-                })
-                .catch(error => {
-                    document.getElementById('detectionStatus').textContent = 'Failed to mark attendance: ' + error.message;
-                });
-            }, 'image/jpeg', 0.9);
+            document.getElementById('detectionStatus').textContent = 'Processing attendance...';
+            const descriptor = await this.waitForFaceDescriptor();
+            const response = await fetch(`${this.BACKEND_URL}/attendance/mark`, {
+                method: 'POST',
+                headers: {
+                    'Authorization': `Bearer ${this.authToken}`,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ faceDescriptor: descriptor })
+            });
+            const result = await this.readApiResponse(response);
+            if (!response.ok) {
+                throw new Error(result.message || `Attendance request failed (${response.status})`);
+            }
+            if (result.success) {
+                document.getElementById('detectionStatus').textContent = 'Attendance marked successfully!';
+                this.loadTodayAttendance();
+            } else {
+                document.getElementById('detectionStatus').textContent = result.message;
+            }
 
         } catch (error) {
             console.error('Mark attendance error:', error);
             document.getElementById('detectionStatus').textContent = 'Error: ' + error.message;
+        } finally {
+            this.attendanceInProgress = false;
+            if (this.faceRegistered && this.isRecording) button.disabled = false;
         }
     }
 
     async registerFace() {
+        if (this.registrationInProgress) return;
+        this.registrationInProgress = true;
+        if (this.registerFaceBtn) this.registerFaceBtn.disabled = true;
         try {
             if (!this.video.srcObject) {
                 await this.startCamera();
             }
 
-            document.getElementById('detectionStatus').textContent = 'Capturing face for registration...';
-            this.ctx.drawImage(this.video, 0, 0, this.canvas.width, this.canvas.height);
-
-            this.canvas.toBlob((blob) => {
-                if (!blob) {
-                    document.getElementById('detectionStatus').textContent = 'Failed to capture image';
-                    return;
-                }
-
-                const formData = new FormData();
-                formData.append('faceImage', blob, 'face.jpg');
-                document.getElementById('detectionStatus').textContent = 'Registering face...';
-
-                fetch(`${this.BACKEND_URL}/attendance/register-face`, {
-                    method: 'POST',
-                    headers: { 'Authorization': `Bearer ${this.authToken}` },
-                    body: formData
-                })
-                .then(response => response.json())
-                .then(result => {
-                    if (result.success) {
-                        this.faceRegistered = true;
-                        document.getElementById('detectionStatus').textContent = 'Face registered successfully!';
-                        document.getElementById('recognitionStatus').textContent = 'Face registered - Ready for attendance';
-                        document.getElementById('markAttendanceBtn').disabled = false;
-                        if (this.registerFaceBtn) this.registerFaceBtn.disabled = true;
-                        this.registrationWarning.style.display = 'none';
-                    } else {
-                        document.getElementById('detectionStatus').textContent = result.message;
-                    }
-                })
-                .catch(error => {
-                    document.getElementById('detectionStatus').textContent = 'Failed to register face: ' + error.message;
-                });
-            }, 'image/jpeg', 0.9);
+            document.getElementById('detectionStatus').textContent = 'Hold still while your face is captured...';
+            const descriptor = await this.waitForFaceDescriptor();
+            document.getElementById('detectionStatus').textContent = 'Saving face registration...';
+            const response = await fetch(`${this.BACKEND_URL}/attendance/register-face`, {
+                method: 'POST',
+                headers: {
+                    'Authorization': `Bearer ${this.authToken}`,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ faceDescriptor: descriptor })
+            });
+            const result = await this.readApiResponse(response);
+            if (!response.ok) {
+                throw new Error(result.message || `Face registration failed (${response.status})`);
+            }
+            if (result.success) {
+                this.faceRegistered = true;
+                this.latestFaceDescriptor = null;
+                document.getElementById('detectionStatus').textContent = 'Face registered successfully!';
+                document.getElementById('recognitionStatus').textContent = 'Face registered - Ready for attendance';
+                document.getElementById('markAttendanceBtn').disabled = false;
+                if (this.registerFaceBtn) this.registerFaceBtn.disabled = true;
+                this.registrationWarning.style.display = 'none';
+            } else {
+                document.getElementById('detectionStatus').textContent = result.message;
+            }
 
         } catch (error) {
             console.error('Register face error:', error);
             document.getElementById('detectionStatus').textContent = 'Error: ' + error.message;
+        } finally {
+            this.registrationInProgress = false;
+            if (!this.faceRegistered && this.isRecording && this.latestFaceDescriptor) {
+                this.registerFaceBtn.disabled = false;
+            }
         }
+    }
+
+    async readApiResponse(response) {
+        const contentType = response.headers.get('content-type') || '';
+        if (!contentType.includes('application/json')) {
+            throw new Error(`Server returned an unexpected response (${response.status})`);
+        }
+        return response.json();
+    }
+
+    async waitForFaceDescriptor() {
+        const deadline = Date.now() + 15000;
+        while (Date.now() < deadline) {
+            if (!this.isRecording || !this.video.srcObject) {
+                throw new Error('Camera stopped. Start the camera and try again.');
+            }
+            const latest = this.latestFaceDescriptor;
+            if (latest && Date.now() - latest.capturedAt <= 1500) {
+                return latest.descriptor;
+            }
+            document.getElementById('detectionStatus').textContent =
+                'Looking for a clear face. Center your face and hold still...';
+            await new Promise(resolve => setTimeout(resolve, 150));
+        }
+        throw new Error('No face detected. Face the camera, move a little closer, and reduce glare or backlighting.');
     }
 
     openRegistrationModal() {
@@ -420,7 +508,7 @@
                 headers: { 'Authorization': `Bearer ${this.authToken}` }
             });
             const data = await response.json();
-            const totalStudents = data.total || 0;
+            const totalStudents = Number.isFinite(data.total) ? data.total : 0;
             document.getElementById('totalStudents').textContent = totalStudents;
             const attendanceRate = totalStudents > 0 ? Math.round((presentCount / totalStudents) * 100) : 0;
             document.getElementById('attendanceRate').textContent = attendanceRate + '%';

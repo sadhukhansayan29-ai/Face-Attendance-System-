@@ -1,4 +1,4 @@
-package com.attendance.entity;
+package com.attendance;
 
 import jakarta.persistence.*;
 import java.time.LocalDateTime;

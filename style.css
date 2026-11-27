@@ -289,6 +289,68 @@ header h1 {
     opacity: 0.9;
 }
 
+.system-background {
+    margin: 10px 0 30px;
+    padding: 30px;
+    border: 1px solid #e4e8f0;
+    border-radius: 15px;
+    background: #f7f9fc;
+}
+
+.section-heading {
+    max-width: 760px;
+    margin-bottom: 24px;
+}
+
+.section-kicker {
+    margin-bottom: 8px;
+    color: #0f6674;
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+}
+
+.section-heading h2 {
+    margin-bottom: 10px;
+    color: #25345f;
+    font-size: 1.8rem;
+}
+
+.section-heading > p:last-child {
+    color: #5f6878;
+    line-height: 1.6;
+}
+
+.background-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.background-card {
+    padding: 20px;
+    border: 1px solid #e1e6ef;
+    border-radius: 10px;
+    background: white;
+}
+
+.background-card h3 {
+    margin-bottom: 10px;
+    color: #25345f;
+    font-size: 1.08rem;
+}
+
+.background-card p {
+    color: #5f6878;
+    line-height: 1.65;
+}
+
+.background-card-highlight {
+    grid-column: 1 / -1;
+    border-left: 4px solid #0f6674;
+}
+
 .attendance-list {
     background: white;
     border-radius: 15px;
@@ -494,5 +556,17 @@ header h1 {
     .warning-content {
         flex-direction: column;
         align-items: flex-start;
+    }
+
+    .system-background {
+        padding: 20px;
+    }
+
+    .background-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .background-card-highlight {
+        grid-column: auto;
     }
 }
